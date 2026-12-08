@@ -77,7 +77,7 @@ ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
 RUN set -eux; \
     ARCH=$(uname -m); \
-    JDK_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.9%2B10/OpenJDK21U-jdk_x64_linux_hotspot_21.0.9_10.tar.gz"; \
+    JDK_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz"; \
     curl -fsSL -o /tmp/jdk.tar.gz "${JDK_URL}" \
     && mkdir -p /opt/java \
     && tar -zxf /tmp/jdk.tar.gz -C /opt/java \
@@ -138,7 +138,7 @@ ${APP_HOME}/logs/catalina.out {
     dateext
     dateformat .%Y-%m-%d
     extension .out
-    rotate 30
+    rotate 60
 }
 LOGROTATE_CONF
 

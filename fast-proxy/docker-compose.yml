@@ -14,7 +14,7 @@ services:
       - SOCKS_PORT=1081
       # 代理认证 (OkHttp 端 Credentials.basic 不受特殊字符影响, 不需要 URL 编码)
       - PROXY_LOGIN=admin
-      - PROXY_PASS=ChangeMeToStrong2026
+      - PROXY_PASSWORD=ChangeMeToStrong2026
       # 最大连接数, 默认 512, 开发联调足够
       - MAX_CONNECTIONS=2048
       # DNS 缓存大小, 减少重复 DNS 查询
