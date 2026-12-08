@@ -128,7 +128,7 @@ RUN mkdir -p "${ARTHAS_HOME}" \
 # ============================================================
 # 8. 创建日志切割脚本 Create logrotate config for catalina.out
 # ============================================================
-cat > /etc/logrotate.d/catalina <<LOGROTATE_CONF
+RUN cat > /etc/logrotate.d/catalina <<LOGROTATE_CONF
 ${APP_HOME}/logs/catalina.out {
     daily
     missingok
