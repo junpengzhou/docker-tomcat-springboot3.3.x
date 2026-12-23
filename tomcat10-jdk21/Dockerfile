@@ -103,15 +103,98 @@ RUN set -eux; \
     && chmod +x "${CATALINA_HOME}/bin/"*.sh
 
 # ============================================================
+# 4.1 reinforcement conf/web.xml
+#     - Prohibit access to JSP/JSPX (servlet-mapping to keep jsp: delete will leave the request
+#       DefaultServlet, spit out .jsp as static resource, leaking source code)
+#     - Enable httpheadSecurity filter
+#     - Cookie, open HttpOnly, Ssession just go Cookie
+#     the anchor relies on the structure of conf/web.xml in tomcat.tar.gz, and the wk directly fails when it is modified
+# ============================================================
+RUN cat > /tmp/hardening-filters.xml <<'EOF'
+    <filter>
+        <filter-name>httpHeaderSecurity</filter-name>
+        <filter-class>org.apache.catalina.filters.HttpHeaderSecurityFilter</filter-class>
+        <init-param>
+            <param-name>antiClickJackingOption</param-name>
+            <param-value>SAMEORIGIN</param-value>
+        </init-param>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>httpHeaderSecurity</filter-name>
+        <url-pattern>/*</url-pattern>
+        <dispatcher>REQUEST</dispatcher>
+    </filter-mapping>
+EOF
+
+RUN cat > /tmp/hardening-session.xml <<'EOF'
+        <cookie-config>
+            <http-only>true</http-only>
+        </cookie-config>
+        <tracking-mode>COOKIE</tracking-mode>
+EOF
+
+RUN cat > /tmp/hardening-jsp.xml <<'EOF'
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>Disable JSP Access</web-resource-name>
+            <url-pattern>*.jsp</url-pattern>
+            <url-pattern>*.jspx</url-pattern>
+        </web-resource-collection>
+        <auth-constraint/>
+    </security-constraint>
+EOF
+
+RUN cat > /tmp/harden.awk <<'AWK'
+{
+    if ($0 ~ /<servlet>/ && !f) {
+        while ((getline l < "/tmp/hardening-filters.xml") > 0) print l
+        f = 1
+    }
+    if ($0 ~ /<\/session-config>/ && !s) {
+        while ((getline l < "/tmp/hardening-session.xml") > 0) print l
+        s = 1
+    }
+    if ($0 ~ /<welcome-file>index\.jsp<\/welcome-file>/) {
+        w = 1
+        next
+    }
+    if ($0 ~ /<\/web-app>/ && !c) {
+        while ((getline l < "/tmp/hardening-jsp.xml") > 0) print l
+        c = 1
+    }
+    print
+}
+END {
+    if (!f || !s || !c || !w) {
+        print "hardening failed: anchor not found in conf/web.xml" > "/dev/stderr"
+        exit 1
+    }
+}
+AWK
+
+RUN set -eux; \
+    awk -f /tmp/harden.awk "${CATALINA_HOME}/conf/web.xml" > /tmp/web.xml.new \
+    && mv /tmp/web.xml.new "${CATALINA_HOME}/conf/web.xml" \
+    && rm -f /tmp/harden.awk /tmp/hardening-filters.xml /tmp/hardening-session.xml /tmp/hardening-jsp.xml \
+    && grep -q "HttpHeaderSecurityFilter" "${CATALINA_HOME}/conf/web.xml" \
+    && grep -q "http-only" "${CATALINA_HOME}/conf/web.xml" \
+    && grep -q "Disable JSP Access" "${CATALINA_HOME}/conf/web.xml" \
+    && ! grep -q "index.jsp" "${CATALINA_HOME}/conf/web.xml"
+
+# ============================================================
 # 5. 优化 server.xml
 #    - 使用 NIO2 协议（高性能非阻塞 I/O）
 #    - 调整线程池、连接超时、Keep-Alive 等参数
 #    - 禁用 AJP 连接器
 #    - 关闭自动部署（生产环境安全加固）
+#    - Close 805 AND close port (default password SHUTDOWN IS public)
+#    - The anomaly page does not output stack and Tomcat versions
 # ============================================================
 RUN cat > "${CATALINA_HOME}/conf/server.xml" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
-<Server port="8005" shutdown="SHUTDOWN">
+<!-- port="-1"：不监听关停端口，容器里用 docker stop 即可，catalina.sh stop 将不可用 -->
+<Server port="-1">
 
   <Listener className="org.apache.catalina.startup.VersionLoggerListener" />
   <Listener className="org.apache.catalina.core.AprLifecycleListener" />
@@ -122,11 +205,11 @@ RUN cat > "${CATALINA_HOME}/conf/server.xml" <<EOF
   <Service name="Catalina">
 
     <!-- HTTP/1.1 NIO2 Connector: 高性能非阻塞 -->
+    <!-- serverRemoveAppProvidedValues：剥掉应用自己写入的 Server 响应头 -->
     <Connector port="8080"
                protocol="org.apache.coyote.http11.Http11Nio2Protocol"
                maxThreads="1000"
                minSpareThreads="50"
-               maxSpareThreads="300"
                acceptCount="1000"
                connectionTimeout="15000"
                keepAliveTimeout="30000"
@@ -134,16 +217,22 @@ RUN cat > "${CATALINA_HOME}/conf/server.xml" <<EOF
                maxConnections="10000"
                enableLookups="false"
                URIEncoding="UTF-8"
+               serverRemoveAppProvidedValues="true"
                compression="on"
                compressionMinSize="2048"
                compressibleMimeType="text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,application/xml"
-               relaxedQueryChars="[]|{}^&#x5c;&#x60;&lt;&gt;"
+               relaxedQueryChars="[]"
                />
 
     <Engine name="Catalina" defaultHost="localhost">
 
       <!-- Access Log -->
       <Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="false" deployXML="false">
+
+        <Valve className="org.apache.catalina.valves.ErrorReportValve"
+               showReport="false"
+               showServerInfo="false"
+        />
 
         <Valve className="org.apache.catalina.valves.AccessLogValve"
                directory="logs"
@@ -247,6 +336,10 @@ ENV APP_GID=1000
 RUN groupadd -g ${APP_GID} ${APP_USER} \
     && useradd -u ${APP_UID} -g ${APP_GID} -m -s /bin/bash ${APP_USER} \
     && chown -R ${APP_UID}:${APP_GID} ${CATALINA_HOME}
+
+# Tomcat Starts read-only conf: application cannot be modified by RCE conf/ web.xml to remove JSP limit
+RUN chown -R root:root "${CATALINA_HOME}/conf" \
+    && chmod -R a+rX "${CATALINA_HOME}/conf"
 
 # Tomcat needs to write logs/work/temp/webapps, loglotate also write status files under logs
 USER ${APP_USER}
