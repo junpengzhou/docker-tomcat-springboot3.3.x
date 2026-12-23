@@ -1,5 +1,9 @@
 FROM jeepzhou007/tomcat10-jdk21
 
+# Unlocale sun.jnu.encoding will degenerate to US-ASCII, Chinese filename Paths.get() will throw InvalidPathException
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
 # basic mirror default running as appuser, installation package needs root
 USER root
 

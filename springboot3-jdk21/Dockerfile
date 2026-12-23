@@ -3,6 +3,10 @@
 # ============================================================
 FROM almalinux:10-minimal AS base
 
+# Unlocale sun.jnu.encoding will degenerate to US-ASCII, Chinese filename Paths.get() will throw InvalidPathException
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
 # ============================================================
 # 1. 配置阿里云 yum 源
 # ============================================================
