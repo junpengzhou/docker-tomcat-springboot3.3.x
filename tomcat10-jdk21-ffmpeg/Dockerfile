@@ -1,5 +1,8 @@
 FROM jeepzhou007/tomcat10-jdk21
 
+# basic mirror default running as appuser, installation package needs root
+USER root
+
 # ============================================================
 # 2. 额外 安装 FFmpeg（静态二进制，无系统依赖，全编解码器支持）
 # ============================================================
@@ -14,3 +17,5 @@ RUN microdnf install -y xz && microdnf clean all \
 RUN mkdir -p /usr/local/ffmpeg/bin \
   && ln -s /usr/local/bin/ffmpeg /usr/local/ffmpeg/bin/ffmpeg \
   && ln -s /usr/local/bin/ffprobe /usr/local/ffmpeg/bin/ffprobe
+
+USER 1000:1000

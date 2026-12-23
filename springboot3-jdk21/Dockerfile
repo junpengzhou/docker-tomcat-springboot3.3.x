@@ -3,7 +3,6 @@
 # ============================================================
 FROM almalinux:10-minimal AS base
 
-
 # ============================================================
 # 1. 配置阿里云 yum 源
 # ============================================================
@@ -182,6 +181,17 @@ ENV PATH="${APP_HOME}/bin:${PATH}"
 EXPOSE 8080
 
 WORKDIR ${APP_HOME}
-USER root
+
+ENV APP_USER=appuser
+ENV APP_UID=1000
+ENV APP_GID=1000
+
+RUN groupadd -g ${APP_GID} ${APP_USER} \
+    && useradd -u ${APP_UID} -g ${APP_GID} -m -s /bin/bash ${APP_USER} \
+    && mkdir -p /data \
+    && chown -R ${APP_UID}:${APP_GID} ${APP_HOME}/logs /data
+
+# apply only logs and /data directories for running (catalina.out, heap dump, built-in demo logback path)
+USER ${APP_USER}
 
 CMD ["launch.sh"]

@@ -1,5 +1,8 @@
 FROM jeepzhou007/tomcat10-jdk21
 
+# basic mirror default running as appuser, installation package needs root
+USER root
+
 # Runtime libraries required by Chrome/ChromeDriver, plus tools used during the build.
 RUN microdnf install -y \
         ca-certificates \
@@ -51,3 +54,5 @@ RUN set -eux; \
     chromedriver --version; \
     /data/driver/chromedriver --version; \
     rm -rf /tmp/chromedriver
+
+USER 1000:1000

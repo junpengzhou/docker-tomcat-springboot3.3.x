@@ -143,7 +143,7 @@ RUN cat > "${CATALINA_HOME}/conf/server.xml" <<EOF
     <Engine name="Catalina" defaultHost="localhost">
 
       <!-- Access Log -->
-      <Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="false">
+      <Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="false" deployXML="false">
 
         <Valve className="org.apache.catalina.valves.AccessLogValve"
                directory="logs"
@@ -239,6 +239,16 @@ RUN chmod +x "${CATALINA_HOME}/bin/launch.sh"
 EXPOSE 8080
 
 WORKDIR ${CATALINA_HOME}
-USER root
+
+ENV APP_USER=appuser
+ENV APP_UID=1000
+ENV APP_GID=1000
+
+RUN groupadd -g ${APP_GID} ${APP_USER} \
+    && useradd -u ${APP_UID} -g ${APP_GID} -m -s /bin/bash ${APP_USER} \
+    && chown -R ${APP_UID}:${APP_GID} ${CATALINA_HOME}
+
+# Tomcat needs to write logs/work/temp/webapps, loglotate also write status files under logs
+USER ${APP_USER}
 
 CMD ["launch.sh"]
