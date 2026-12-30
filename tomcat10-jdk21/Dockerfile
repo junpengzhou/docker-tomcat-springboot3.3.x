@@ -258,7 +258,7 @@ ENV JAVA_OPTS="-Dfile.encoding=UTF-8 \
 -Dstdout.encoding=UTF-8 \
 -Dstderr.encoding=UTF-8 \
 -Xms512m \
--XX:MaxRAMPercentage=75.0 \
+-XX:MaxRAMPercentage=60.0 \
 -XX:MetaspaceSize=256m \
 -XX:MaxMetaspaceSize=600m \
 -XX:+UseG1GC \
@@ -270,7 +270,7 @@ ENV JAVA_OPTS="-Dfile.encoding=UTF-8 \
 
 # 写入 setenv.sh（Tomcat 启动时自动加载）
 # 注意：使用 <<SETENV（无引号）让变量在构建时展开，heredoc的用法
-RUN cat > "${CATALINA_HOME}/bin/setenv.sh" <<EOF
+RUN cat > "${CATALINA_HOME}/bin/setenv.sh" <<'EOF'
 #!/bin/bash
 export JAVA_OPTS="${JAVA_OPTS}"
 export CATALINA_PID="${CATALINA_HOME}/tomcat.pid"
