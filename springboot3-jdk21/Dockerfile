@@ -117,6 +117,10 @@ ENV JAVA_OPTS="-Dfile.encoding=UTF-8 \
 -XX:+HeapDumpOnOutOfMemoryError \
 -XX:HeapDumpPath=${APP_HOME}/logs/heap_dump.hprof"
 
+# Extra JVM options appended at runtime, e.g. -XX:StartFlightRecording=...
+# Later options win, so this can also override the defaults above
+ENV EXT_JAVA_OPTS=""
+
 # ============================================================
 # 7. 安装 Arthas（阿里巴巴 Java 诊断工具）
 # ============================================================
@@ -173,7 +177,7 @@ fi
 
 # 5. Start application, write logs to catalina.out, and run as PID 1
 echo "Starting ${APP_PKGS_HOME}/${JAR_FILE} ..."
-exec java ${JAVA_OPTS} -jar ${APP_PKGS_HOME}/${JAR_FILE} \
+exec java ${JAVA_OPTS} ${EXT_JAVA_OPTS} -jar ${APP_PKGS_HOME}/${JAR_FILE} \
     >> ${APP_HOME}/logs/catalina.out 2>&1
 EOF
 RUN chmod +x "${APP_HOME}/bin/launch.sh"

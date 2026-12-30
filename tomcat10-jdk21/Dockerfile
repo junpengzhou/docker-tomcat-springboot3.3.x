@@ -266,13 +266,18 @@ ENV JAVA_OPTS="-Dfile.encoding=UTF-8 \
 -XX:AutoBoxCacheMax=100000 \
 -Djava.security.egd=file:/dev/./urandom \
 -XX:+HeapDumpOnOutOfMemoryError \
--XX:HeapDumpPath=${CATALINA_HOME}/logs/heap_dump.hprof"
+-XX:HeapDumpPath=${CATALINA_HOME}/logs/heap_dump.hprof \
+-XX:FlightRecorderOptions=repository=${CATALINA_HOME}/logs/jfr"
+
+# Extra JVM options appended at runtime, e.g. -XX:StartFlightRecording=...
+# Later options win, so this can also override the defaults above
+ENV EXT_JAVA_OPTS=""
 
 # 写入 setenv.sh（Tomcat 启动时自动加载）
 # 注意：使用 <<SETENV（无引号）让变量在构建时展开，heredoc的用法
 RUN cat > "${CATALINA_HOME}/bin/setenv.sh" <<'EOF'
 #!/bin/bash
-export JAVA_OPTS="${JAVA_OPTS}"
+export JAVA_OPTS="${JAVA_OPTS} ${EXT_JAVA_OPTS}"
 export CATALINA_PID="${CATALINA_HOME}/tomcat.pid"
 export CATALINA_OUT="${CATALINA_HOME}/logs/catalina.out"
 EOF
